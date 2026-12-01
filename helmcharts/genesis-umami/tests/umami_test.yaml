@@ -770,6 +770,38 @@ tests:
             cpu: "1"
             memory: 256Mi
 
+  # The request is what the scheduler reserves; it covers the bridge's idle footprint.
+  - it: reserves 10m and 64Mi for the bridge sidecar by default
+    set:
+      enabled: true
+      database.external.url: "postgresql://u:p@h:5432/d"
+      bridge.enabled: true
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].resources.requests
+          value:
+            cpu: 10m
+            memory: 64Mi
+
+  - it: lets an explicit bridge request win and keeps the default limits
+    set:
+      enabled: true
+      database.external.url: "postgresql://u:p@h:5432/d"
+      bridge.enabled: true
+      bridge.resources.requests.memory: 96Mi
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[1].resources
+          value:
+            requests:
+              cpu: 10m
+              memory: 96Mi
+            limits:
+              cpu: "1"
+              memory: 256Mi
+
   # The pinned counts make a new container fail here until its limits are asserted too.
   - it: gives every Deployment container a CPU and a memory limit
     set:
