@@ -607,14 +607,15 @@ bridge:
   # re-provisions on boot and adopts its site. Then turn it off again.
   provisionAdoptExisting: false
   resources:
+    # 64Mi covers what the bridge holds at rest: it sits near 55Mi idle, above
+    # the 48Mi this used to reserve, and Dev and Integration each override
+    # the request to 64Mi from their own measured peaks (49-52Mi).
     requests:
       cpu: 10m
-      memory: 48Mi
-    # Idle, the bridge sits near 55Mi. The query API reads whole result sets
-    # into memory before answering, and its limits allow large ones (up to
-    # 10,000 aggregate rows, or 200 sessions with 100 events each), so 128Mi
-    # left too little headroom. Only the limit is raised: scheduling uses the
-    # request, which stays at 48Mi.
+      memory: 64Mi
+    # The query API reads whole result sets into memory before answering, and
+    # its limits allow large ones (up to 10,000 aggregate rows, or 200 sessions
+    # with 100 events each), so 128Mi left too little headroom.
     limits:
       cpu: "1"
       memory: 256Mi
