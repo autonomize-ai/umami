@@ -7,7 +7,8 @@ ARG NODE_IMAGE=sprintregistry.azurecr.io/genesis-base/node-22-dev@sha256:aa6c2ee
 # 11.28.8 bundles undici 6.29.1 in dist/node_modules; 11.28.2 bundled 6.28.1
 # (CVE-2026-109869 / GHSA-xjj6-f33q-929c, high), which image scanning reports
 # against /usr/local/lib/node_modules/pnpm in the runner stage.
-ARG PNPM_VERSION="11.28.8"
+# 11.29.1 (2026-12): bundles tar 8.0.2 and undici 7.30.2, clearing the 3.17.1 Wiz tar/undici findings.
+ARG PNPM_VERSION="11.29.1"
 # Keep in sync with the prisma/@prisma/* versions in package.json
 ARG PRISMA_VERSION="7.9.1"
 # @azure/identity is installed into the runner stage for the startup scripts
@@ -85,7 +86,10 @@ RUN adduser -S -u 1001 -G nodejs nextjs
 # packages vendored inside the npm CLI are not shipped in the final image. OS package CVEs
 # (openssl, zlib, curl) are handled by the nightly genesis-base rebuild; curl and libc6-compat are
 # not needed (glibc base, nothing here calls curl).
+# apk upgrade: the 20261130 base is the newest node-22-dev, but its openssl (4.0.3), npm-12 and
+# node-gyp (which vendors minimatch/tar/undici) are behind the 3.17.1 Wiz fixes.
 RUN set -x \
+    && apk upgrade --no-cache \
     && npm install -g pnpm@${PNPM_VERSION} \
     && rm -rf /usr/lib/node_modules/npm /usr/bin/npm /usr/bin/npx
 RUN echo {} > package.json
