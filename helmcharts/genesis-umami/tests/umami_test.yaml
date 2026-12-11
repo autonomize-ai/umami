@@ -1196,7 +1196,7 @@ tests:
     template: templates/staff-setup-configmap.yaml
     asserts:
       - notMatchRegex:
-          path: data["staff-setup.sh"]
+          path: data["staff-setup.mjs"]
           pattern: "/transfer|/api/teams"
 
   # The provisioning path is how an app asks for its own analytics site without

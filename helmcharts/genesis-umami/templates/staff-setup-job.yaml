@@ -132,16 +132,14 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
-          command: ["sh", "/scripts/staff-setup.sh"]
+          # node, not sh: the umami image is node-22-slim (no shell, no curl).
+          command: ["node", "/scripts/staff-setup.mjs"]
           env:
             # The Service, not loopback: this Job runs in its own pod.
             - name: UMAMI_URL
               value: {{ printf "%s://%s:%v%s" (ternary "https" "http" (not (empty (include "umami.internalTls.enabled" .)))) (include "umami.fullname" .) .Values.service.port (trimSuffix "/" .Values.basePath) | quote }}
             {{- if include "umami.internalTls.enabled" . }}
-            {{- /* The script calls curl (CURL_CA_BUNDLE) and `node -e` (NODE_EXTRA_CA_CERTS), both at the platform CA.
-                   Every call this container makes goes to the umami Service, so replacing curl's store is safe. */}}
-            - name: CURL_CA_BUNDLE
-              value: {{ include "umami.internalTls.caPath" . | quote }}
+            {{- /* The script is node (fetch), so NODE_EXTRA_CA_CERTS points it at the platform CA. */}}
             - name: NODE_EXTRA_CA_CERTS
               value: {{ include "umami.internalTls.caPath" . | quote }}
             {{- end }}
