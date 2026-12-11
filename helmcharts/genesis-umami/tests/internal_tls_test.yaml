@@ -196,15 +196,19 @@ tests:
       - equal:
           path: spec.template.spec.initContainers[0].name
           value: ca-bundle
-      - matchRegex:
-          path: spec.template.spec.initContainers[0].command[2]
-          pattern: '\[ -s "\$f" \] \|\| \{ echo "missing or empty \$f" >&2; exit 1; \}'
-      - matchRegex:
-          path: spec.template.spec.initContainers[0].command[2]
-          pattern: 'cat /etc/genesis/internal-tls/ca.crt; echo; cat /etc/redis-ca/ca.crt'
+      # node -e, not sh: the image is node-22-slim and has no shell.
+      - equal:
+          path: spec.template.spec.initContainers[0].command[0]
+          value: node
       - equal:
           path: spec.template.spec.initContainers[0].command[1]
-          value: -ec
+          value: -e
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].command[2]
+          pattern: 'if \(!size\) \{ console.error\(`missing or empty \$\{f\}`\); process.exit\(1\); \}'
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].command[2]
+          pattern: 'const files = \["/etc/genesis/internal-tls/ca.crt", "/etc/redis-ca/ca.crt"\];'
       - contains:
           path: spec.template.spec.volumes
           content:
@@ -241,7 +245,7 @@ tests:
       - notExists:
           path: spec.template.spec.initContainers
 
-  - it: on, the staff-setup Job reaches the app over https and trusts the platform internal CA in curl and node
+  - it: on, the staff-setup Job reaches the app over https; keycloak setup (curl) and staff setup (node) trust the platform internal CA
     template: templates/staff-setup-job.yaml
     set:
       global:
@@ -253,7 +257,8 @@ tests:
           content:
             name: UMAMI_URL
             value: "https://genesis-genesis-umami:3000/umami"
-      - contains:
+      # The staff-setup container is node (fetch) only, so it has no curl store to point.
+      - notContains:
           path: spec.template.spec.containers[0].env
           content:
             name: CURL_CA_BUNDLE
@@ -501,7 +506,7 @@ tests:
           content: {name: internal-tls, mountPath: /etc/custom-tls, readOnly: true}
       - matchRegex:
           path: spec.template.spec.initContainers[0].command[2]
-          pattern: 'for f in /etc/custom-tls/ca\.crt /etc/redis-ca/ca\.crt; do'
+          pattern: 'const files = \["/etc/custom-tls/ca\.crt", "/etc/redis-ca/ca\.crt"\];'
       - notMatchRegex:
           path: spec.template.spec.initContainers[0].command[2]
           pattern: /etc/genesis/internal-tls
@@ -520,10 +525,6 @@ tests:
           any: true
       - contains:
           path: 'spec.template.spec.initContainers[?(@.name == "keycloak-client-setup")].env'
-          content: {name: CURL_CA_BUNDLE, value: /etc/custom-tls/ca.crt}
-          any: true
-      - contains:
-          path: 'spec.template.spec.containers[?(@.name == "staff-setup")].env'
           content: {name: CURL_CA_BUNDLE, value: /etc/custom-tls/ca.crt}
           any: true
       - contains:

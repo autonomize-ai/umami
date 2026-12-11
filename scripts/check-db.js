@@ -1,6 +1,7 @@
 /* eslint-disable no-console */
 import 'dotenv/config';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { PrismaPg } from '@prisma/adapter-pg';
 import chalk from 'chalk';
 import { PrismaClient } from '../generated/prisma/client.js';
@@ -86,8 +87,12 @@ async function applyMigration() {
       ? await withAzureToken(directUrl)
       : directUrl;
 
+    // Run the Prisma CLI with node directly rather than `prisma` through a shell: the runtime image
+    // (node-22-slim) has no /bin/sh, and node_modules/.bin/prisma is a pnpm shell shim.
+    const prismaCli = createRequire(import.meta.url).resolve('prisma/build/index.js');
+
     console.log(
-      execSync('prisma migrate deploy', {
+      execFileSync(process.execPath, [prismaCli, 'migrate', 'deploy'], {
         env: { ...process.env, DATABASE_URL: migrationUrl },
       }).toString(),
     );

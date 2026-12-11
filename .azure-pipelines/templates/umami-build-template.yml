@@ -91,8 +91,9 @@ jobs:
           set -e
           IMAGE_NAME="${{ parameters.AZURE_CONTAINER_REGISTRY }}.azurecr.io/${{ parameters.CONTAINER_NAME }}"
           docker pull "$IMAGE_NAME:$(Build.BuildNumber)"
-          docker run --rm --entrypoint sh "$IMAGE_NAME:$(Build.BuildNumber)" \
-            -c 'node -e "require(\"/app/node_modules/@azure/identity\"); console.log(\"@azure/identity present\")"'
+          # node, not sh: the runtime image is node-22-slim and has no shell.
+          docker run --rm --entrypoint node "$IMAGE_NAME:$(Build.BuildNumber)" \
+            -e 'require("/app/node_modules/@azure/identity"); console.log("@azure/identity present")'
         displayName: Assert @azure/identity is present in the image
         condition: and(succeeded(), in(variables['Build.Reason'], 'Manual', 'IndividualCI', 'BatchedCI'))
 
