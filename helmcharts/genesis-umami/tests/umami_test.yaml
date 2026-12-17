@@ -1157,7 +1157,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.initContainers[0].image
-          value: sprintregistry.azurecr.io/cgr/curl:8.23.0-r2-dev
+          value: sprintregistry.azurecr.io/cgr/curl:8.23.0-r5-dev
 
   - it: pulls the fallback curl image from global.imageRegistry
     set:
@@ -1171,7 +1171,7 @@ tests:
     asserts:
       - equal:
           path: spec.template.spec.initContainers[0].image
-          value: customer-acr.azurecr.io/cgr/curl:8.23.0-r2-dev
+          value: customer-acr.azurecr.io/cgr/curl:8.23.0-r5-dev
 
   - it: honours global.initImage when it actually carries a value
     set:
