@@ -245,8 +245,9 @@ redis:
   # "follow global.umamiDashboard.enabled" (the umbrella's staff-dashboard flag;
   # off when absent), so an overlay that only switches the dashboard on gets
   # Redis with it, and an overlay that sets this key keeps exactly what it set.
-  # When it follows the flag, tls without redis.caCert.secretName refuses the
-  # render rather than shipping a sign-in path that fails the TLS handshake.
+  # When it follows the flag, tls with no CA Secret (redis.caCert.secretName or
+  # global.redis.caCert.secretName) refuses the render rather than shipping a
+  # sign-in path that fails the TLS handshake.
   enabled: ""
   host: "genesis-redis"
   port: 6379
@@ -263,7 +264,9 @@ redis:
     # and exported as NODE_EXTRA_CA_CERTS. Required whenever tls is true and the
     # server's CA is not a public one -- node-redis verifies against Node's
     # default trust store and will otherwise fail the handshake outright.
-    # Leave empty for a publicly-trusted certificate.
+    # Empty falls back to global.redis.caCert.secretName, the umbrella's name for
+    # the in-cluster Redis CA. Leave both empty for a publicly-trusted
+    # certificate. A set value here always wins.
     secretName: ""
 
 # ---- Staff access ------------------------------------------------------------

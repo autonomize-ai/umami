@@ -416,6 +416,23 @@ Override staffSetup.userId to pin an exact value.
 {{- toString (eq (toString (dig "umamiDashboard" "enabled" false (.Values.global | default dict))) "true") -}}
 {{- end -}}
 
+{{/*
+  umami.redisCaSecretName — the Secret holding the Redis server's CA (key ca.crt).
+  redis.caCert.secretName when set, else global.redis.caCert.secretName: the
+  umbrella names the in-cluster Redis CA there for every genesis-lib chart, and
+  this chart has no genesis-lib, so it reads the same key itself. Empty when
+  neither is set. `dig` rather than direct paths: .Values.global is nil
+  standalone, and redis.caCert may be absent.
+*/}}
+{{- define "umami.redisCaSecretName" -}}
+{{- $own := dig "caCert" "secretName" "" (.Values.redis | default dict) -}}
+{{- if $own -}}
+{{- $own -}}
+{{- else -}}
+{{- dig "redis" "caCert" "secretName" "" (.Values.global | default dict) -}}
+{{- end -}}
+{{- end -}}
+
 {{/* The three resolved switches, each "true" or "false". */}}
 {{- define "umami.redisEnabled" -}}
 {{- include "umami.dashboardSwitch" (dict "ctx" . "key" "redis.enabled" "value" .Values.redis.enabled) -}}
@@ -459,8 +476,8 @@ Override staffSetup.userId to pin an exact value.
 {{- fail "genesis-umami: keycloak.setup follows global.umamiDashboard.enabled but keycloak.setup.redirectUri / webOrigin are empty -- set both (the route's redirect_uri and the platform origin), or set keycloak.setup.enabled explicitly" -}}
 {{- end -}}
 {{- $redisSet := .Values.redis.enabled -}}
-{{- if and (not (kindIs "bool" $redisSet)) (eq (toString $redisSet) "") .Values.redis.tls (not .Values.redis.caCert.secretName) -}}
-{{- fail "genesis-umami: redis follows global.umamiDashboard.enabled with tls on but redis.caCert.secretName is empty -- name the CA Secret for the in-cluster Redis, or set redis.enabled explicitly" -}}
+{{- if and (not (kindIs "bool" $redisSet)) (eq (toString $redisSet) "") .Values.redis.tls (not (include "umami.redisCaSecretName" .)) -}}
+{{- fail "genesis-umami: redis follows global.umamiDashboard.enabled with tls on but redis.caCert.secretName is empty and global.redis.caCert.secretName is unset -- name the CA Secret for the in-cluster Redis in either, or set redis.enabled explicitly" -}}
 {{- end -}}
 {{- end -}}
 {{- end -}}
@@ -550,7 +567,7 @@ genesis.autonomize.ai/internal-tls-reload: "true"
 {{/* NODE_EXTRA_CA_CERTS takes one file and the app already uses it for the Redis CA. With both, the bridge gets a
      merged file (platform CA + Redis CA) written by an init container at pod start; otherwise it points at ca.crt. */}}
 {{- define "umami.internalTls.mergeCA" -}}
-{{- if and (include "umami.internalTls.enabled" .) (eq (include "umami.redisEnabled" .) "true") .Values.redis.tls .Values.redis.caCert.secretName -}}true{{- end -}}
+{{- if and (include "umami.internalTls.enabled" .) (eq (include "umami.redisEnabled" .) "true") .Values.redis.tls (include "umami.redisCaSecretName" .) -}}true{{- end -}}
 {{- end -}}
 
 {{- define "umami.internalTls.caFile" -}}
