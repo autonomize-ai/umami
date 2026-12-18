@@ -157,7 +157,8 @@ generated — under managed identity none exists at all.
 | `image.digest` | `""` | Optional digest pin; wins over `tag` when set. |
 | `imagePullSecrets` | `[]` | Usually unnecessary — the inherited platform ServiceAccount already carries them. Falls back to `global.serviceAccount.imagePullSecrets.{enabled,secretNames}`, the platform's own shape. |
 | `database.bundled` | `true` | In-chart Postgres vs. external. |
-| `redis.enabled` | `""` | Tri-state. `true`/`false` win; `""` follows `global.umamiDashboard.enabled` (the umbrella's staff-dashboard flag, off when absent). Followed Redis over TLS needs `redis.caCert.secretName`. |
+| `redis.enabled` | `""` | Tri-state. `true`/`false` win; `""` follows `global.umamiDashboard.enabled` (the umbrella's staff-dashboard flag, off when absent). Followed Redis over TLS needs a CA Secret: `redis.caCert.secretName`, else `global.redis.caCert.secretName`. |
+| `redis.caCert.secretName` | `""` | Secret with the Redis server's `ca.crt`, mounted and exported as `NODE_EXTRA_CA_CERTS` (merged with the platform CA for the bridge under internal TLS). Empty falls back to `global.redis.caCert.secretName`; a set value wins. Leave both empty for a publicly-trusted certificate. |
 | `keycloak.setup.enabled` | `""` | Tri-state, same rule. Followed setup needs `keycloak.setup.redirectUri` and `webOrigin`. |
 | `bridge.reconcile.enabled` | `""` | Tri-state, same rule. `bridge.enabled`, `staffSetup.enabled` and `bridge.tenantSignIn.enabled` are never derived: the bridge and staff account also serve tracker provisioning, and tenant sign-in must stay in step with the route's `requiredRoles`. With the flag on and the bridge off, the render refuses. |
 | `database.authMethod` | `""` | `password` or `managed-identity`. Empty inherits `global.database.authMethod`. |

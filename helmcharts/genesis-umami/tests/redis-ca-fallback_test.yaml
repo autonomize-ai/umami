@@ -1,0 +1,116 @@
+suite: redis.caCert.secretName falls back to global.redis.caCert.secretName
+# The umbrella names the in-cluster Redis CA in global.redis.caCert.secretName for
+# every genesis-lib chart. This chart has no genesis-lib, so it used to need the
+# same name restated under redis.caCert.secretName. Now an empty
+# redis.caCert.secretName falls back to the global one, a set one still wins, and
+# Redis enablement is unchanged: the CA is mounted only when Redis is on with
+# tls, exactly as before. The dashboard guard accepts either source and still
+# refuses followed Redis over TLS with no CA at all.
+release:
+  name: genesis
+  namespace: genesis
+templates:
+  - templates/deployment.yaml
+set:
+  enabled: true
+  database.external.url: "postgresql://u:p@h:5432/d"
+tests:
+  - it: mounts the global CA Secret for followed Redis when redis.caCert.secretName is unset
+    set:
+      global.umamiDashboard.enabled: true
+      global.redis.caCert.secretName: "global-redis-ca"
+      bridge.enabled: true
+      staffSetup.enabled: true
+      keycloak.setup.redirectUri: "https://platform.example/umami/callback"
+      keycloak.setup.webOrigin: "https://platform.example"
+      bridge.reconcile.platformApps: [{chart: genesis-fe, name: AI Studio}]
+    asserts:
+      - contains: {path: spec.template.spec.volumes, content: {name: redis-ca, secret: {secretName: global-redis-ca, items: [{key: ca.crt, path: ca.crt}]}}, count: 1}
+      - contains: {path: 'spec.template.spec.containers[0].volumeMounts', content: {name: redis-ca, mountPath: /etc/redis-ca, readOnly: true}, count: 1}
+      - contains: {path: 'spec.template.spec.containers[0].env', content: {name: NODE_EXTRA_CA_CERTS, value: /etc/redis-ca/ca.crt}, count: 1}
+      - contains: {path: 'spec.template.spec.containers[0].env', content: {name: REDIS_URL, value: "rediss://:$(REDIS_PASSWORD)@genesis-redis:6379"}, count: 1}
+
+  - it: mounts the global CA Secret for explicitly enabled Redis too
+    set:
+      global.redis.caCert.secretName: "global-redis-ca"
+      redis.enabled: true
+    asserts:
+      - contains: {path: spec.template.spec.volumes, content: {name: redis-ca, secret: {secretName: global-redis-ca, items: [{key: ca.crt, path: ca.crt}]}}, count: 1}
+      - contains: {path: 'spec.template.spec.containers[0].env', content: {name: NODE_EXTRA_CA_CERTS, value: /etc/redis-ca/ca.crt}, count: 1}
+
+  - it: merges the global CA into the bridge's bundle under internal TLS
+    set:
+      global.umamiDashboard.enabled: true
+      global.internalTls.enabled: true
+      global.redis.caCert.secretName: "global-redis-ca"
+      bridge.enabled: true
+      staffSetup.enabled: true
+      keycloak.setup.redirectUri: "https://platform.example/umami/callback"
+      keycloak.setup.webOrigin: "https://platform.example"
+      bridge.reconcile.platformApps: [{chart: genesis-fe, name: AI Studio}]
+    asserts:
+      - equal: {path: 'spec.template.spec.initContainers[0].name', value: ca-bundle}
+      - contains: {path: 'spec.template.spec.initContainers[0].volumeMounts', content: {name: redis-ca, mountPath: /etc/redis-ca, readOnly: true}, count: 1}
+      - contains: {path: 'spec.template.spec.containers[1].env', content: {name: NODE_EXTRA_CA_CERTS, value: /etc/genesis/ca-bundle/bundle.pem}, count: 1}
+      - contains: {path: spec.template.spec.volumes, content: {name: redis-ca, secret: {secretName: global-redis-ca, items: [{key: ca.crt, path: ca.crt}]}}, count: 1}
+
+  - it: lets an explicit redis.caCert.secretName win over the global one
+    set:
+      global.umamiDashboard.enabled: true
+      global.redis.caCert.secretName: "global-redis-ca"
+      redis.caCert.secretName: "own-redis-ca"
+      bridge.enabled: true
+      staffSetup.enabled: true
+      keycloak.setup.redirectUri: "https://platform.example/umami/callback"
+      keycloak.setup.webOrigin: "https://platform.example"
+      bridge.reconcile.platformApps: [{chart: genesis-fe, name: AI Studio}]
+    asserts:
+      - contains: {path: spec.template.spec.volumes, content: {name: redis-ca, secret: {secretName: own-redis-ca, items: [{key: ca.crt, path: ca.crt}]}}, count: 1}
+      - notContains: {path: spec.template.spec.volumes, content: {name: redis-ca, secret: {secretName: global-redis-ca, items: [{key: ca.crt, path: ca.crt}]}}}
+
+  - it: still refuses followed Redis over TLS when neither CA Secret is named
+    set:
+      global.umamiDashboard.enabled: true
+      bridge.enabled: true
+      keycloak.setup.redirectUri: "https://platform.example/umami/callback"
+      keycloak.setup.webOrigin: "https://platform.example"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'redis follows global\.umamiDashboard\.enabled with tls on but redis\.caCert\.secretName is empty and global\.redis\.caCert\.secretName is unset'
+
+  - it: refuses followed Redis over TLS when the global CA is present but empty
+    set:
+      global.umamiDashboard.enabled: true
+      global.redis.caCert.secretName: ""
+      bridge.enabled: true
+      keycloak.setup.redirectUri: "https://platform.example/umami/callback"
+      keycloak.setup.webOrigin: "https://platform.example"
+    asserts:
+      - failedTemplate:
+          errorPattern: 'redis\.caCert\.secretName is empty and global\.redis\.caCert\.secretName is unset'
+
+  - it: does not turn Redis on because a global CA exists (enablement unchanged)
+    set:
+      global.redis.caCert.secretName: "global-redis-ca"
+    asserts:
+      - notContains: {path: 'spec.template.spec.containers[0].env', content: {name: REDIS_URL}, any: true}
+      - notContains: {path: 'spec.template.spec.containers[0].env', content: {name: NODE_EXTRA_CA_CERTS}, any: true}
+      - notExists: {path: spec.template.spec.volumes}
+
+  - it: does not mount the global CA for Redis without tls
+    set:
+      global.redis.caCert.secretName: "global-redis-ca"
+      redis.enabled: true
+      redis.tls: false
+    asserts:
+      - contains: {path: 'spec.template.spec.containers[0].env', content: {name: REDIS_URL, value: "redis://:$(REDIS_PASSWORD)@genesis-redis:6379"}, count: 1}
+      - notContains: {path: 'spec.template.spec.containers[0].env', content: {name: NODE_EXTRA_CA_CERTS}, any: true}
+      - notExists: {path: spec.template.spec.volumes}
+
+  - it: mounts no CA when neither is named (publicly trusted Redis, unchanged)
+    set:
+      redis.enabled: true
+    asserts:
+      - contains: {path: 'spec.template.spec.containers[0].env', content: {name: REDIS_URL, value: "rediss://:$(REDIS_PASSWORD)@genesis-redis:6379"}, count: 1}
+      - notContains: {path: 'spec.template.spec.containers[0].env', content: {name: NODE_EXTRA_CA_CERTS}, any: true}
+      - notExists: {path: spec.template.spec.volumes}

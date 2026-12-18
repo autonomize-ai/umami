@@ -136,7 +136,7 @@ spec:
                   optional: true
             - name: REDIS_URL
               value: "{{ if .Values.redis.tls }}rediss{{ else }}redis{{ end }}://{{ .Values.redis.username }}:$(REDIS_PASSWORD)@{{ .Values.redis.host }}:{{ .Values.redis.port }}"
-            {{- if and .Values.redis.tls .Values.redis.caCert.secretName }}
+            {{- if and .Values.redis.tls (include "umami.redisCaSecretName" .) }}
             # Umami connects with node-redis, which on rediss:// verifies against
             # NODE'S DEFAULT TRUST STORE. The platform's in-cluster Redis serves a
             # cert-manager-issued cert whose CA is not in that store, so without
@@ -159,7 +159,7 @@ spec:
             {{- with .Values.app.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
-          {{- $redisCA := and (eq (include "umami.redisEnabled" .) "true") .Values.redis.tls .Values.redis.caCert.secretName }}
+          {{- $redisCA := and (eq (include "umami.redisEnabled" .) "true") .Values.redis.tls (include "umami.redisCaSecretName" .) }}
           {{- if or $redisCA (include "umami.internalTls.enabled" .) }}
           volumeMounts:
             {{- if $redisCA }}
@@ -430,13 +430,13 @@ spec:
           resources:
             {{- toYaml .Values.bridge.resources | nindent 12 }}
         {{- end }}
-      {{- $redisCA := and (eq (include "umami.redisEnabled" .) "true") .Values.redis.tls .Values.redis.caCert.secretName }}
+      {{- $redisCA := and (eq (include "umami.redisEnabled" .) "true") .Values.redis.tls (include "umami.redisCaSecretName" .) }}
       {{- if or $redisCA (include "umami.internalTls.enabled" .) }}
       volumes:
         {{- if $redisCA }}
         - name: redis-ca
           secret:
-            secretName: {{ .Values.redis.caCert.secretName | quote }}
+            secretName: {{ include "umami.redisCaSecretName" . | quote }}
             items:
               - key: ca.crt
                 path: ca.crt
