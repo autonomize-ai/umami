@@ -6,8 +6,8 @@
 # Digest and tag are rewritten together by the genesis-base bump.
 # genesis-base-bump: node-22-dev 20261130-r1
 ARG NODE_IMAGE=sprintregistry.azurecr.io/genesis-base/node-22-dev@sha256:aa6c2ee841f0162ac265f76caa74a2dab873c46ecfac53309875a74ac0bc90f8
-# genesis-base-bump: node-22-slim 20261211-r1
-ARG NODE_RUNTIME_IMAGE=sprintregistry.azurecr.io/genesis-base/node-22-slim@sha256:2d272a2d16f4503741974dce1405f75eeb7b3ad1396651fb62116df91bbcb1cb
+# genesis-base-bump: node-22-slim 20261221-r1
+ARG NODE_RUNTIME_IMAGE=sprintregistry.azurecr.io/genesis-base/node-22-slim@sha256:48eab4e7608403d1c6f33d7d872ce81f178226353298bbfe473170a24b968921
 # 11.28.8 bundles undici 6.29.1 in dist/node_modules; 11.28.2 bundled 6.28.1
 # (CVE-2026-109869 / GHSA-xjj6-f33q-929c, high), which image scanning reports
 # against /usr/local/lib/node_modules/pnpm in the runner stage.
