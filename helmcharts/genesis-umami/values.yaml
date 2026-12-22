@@ -643,9 +643,13 @@ ingress:
   host: umami.local
   tls: []                          # [{secretName: umami-tls, hosts: [umami.local]}]
 
-resources:
-  requests: { cpu: 100m, memory: 256Mi }
-  limits: { cpu: 500m, memory: 512Mi }
+# Resources of the umami container, resolved per key: the chart defaults
+# (requests 100m / 256Mi, limits 500m / 512Mi), then the global.resourceProfile
+# entry, then what is set here. Empty on purpose -- the defaults live in
+# templates/_resources.tpl so a value set here can be told apart from them. A key
+# set here always wins; null removes it. global.resourceProfile: dev (opt-in,
+# genesis-develop) requests 50m / 320Mi and keeps the default limits.
+resources: {}
 
 # Umami's image runs as its own `nextjs` account — `nextjs:x:1001:65533`, i.e.
 # UID 1001 with primary GID 65533 (nogroup), not the platform's 65532. The /app

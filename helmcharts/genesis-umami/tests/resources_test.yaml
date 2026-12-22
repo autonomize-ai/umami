@@ -1,0 +1,169 @@
+# umami container resources contract (templates/_resources.tpl): per key, the chart
+# defaults (requests 100m / 256Mi, limits 500m / 512Mi), then the global.resourceProfile
+# entry, then explicit `resources`. An explicit null removes a leaf or block; a profile
+# name the chart does not define, or a non-string, fails the render. The bridge keeps
+# its own resources.
+suite: umami container resources (defaults < global.resourceProfile < explicit)
+templates:
+  - templates/deployment.yaml
+release:
+  name: test
+  namespace: genesis-test
+set:
+  enabled: true
+  database.external.url: "postgresql://u:p@h:5432/d"
+tests:
+  - it: no profile -> chart defaults
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "umami")].resources
+          value:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+
+  - it: standalone, with no global at all -> chart defaults
+    set:
+      global: null
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "umami")].resources
+          value:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+
+  - it: an empty profile name is no profile
+    set:
+      global.resourceProfile: ""
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "umami")].resources
+          value:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+
+  - it: a null profile is no profile
+    set:
+      global.resourceProfile: null
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "umami")].resources
+          value:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+
+  - it: dev profile -> Dev requests, chart limits (genesis-develop as committed)
+    set:
+      global.resourceProfile: dev
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "umami")].resources
+          value:
+            requests: {cpu: 50m, memory: 320Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+
+  - it: explicit requests win over the dev profile, key by key
+    set:
+      global.resourceProfile: dev
+      resources:
+        requests: {memory: 448Mi}
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "umami")].resources
+          value:
+            requests: {cpu: 50m, memory: 448Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+
+  - it: an explicit block equal to today's Dev override renders the same under the profile
+    set:
+      global.resourceProfile: dev
+      resources:
+        requests: {cpu: 50m, memory: 320Mi}
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "umami")].resources
+          value:
+            requests: {cpu: 50m, memory: 320Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+
+  - it: an explicit limit wins over the chart default under the dev profile
+    set:
+      global.resourceProfile: dev
+      resources:
+        limits: {memory: 768Mi}
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "umami")].resources
+          value:
+            requests: {cpu: 50m, memory: 320Mi}
+            limits: {cpu: 500m, memory: 768Mi}
+
+  - it: explicit requests without a profile keep the chart limits (the Integration pattern)
+    set:
+      resources:
+        requests: {cpu: 50m, memory: 448Mi}
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "umami")].resources
+          value:
+            requests: {cpu: 50m, memory: 448Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+
+  - it: a full explicit block wins outright
+    set:
+      global.resourceProfile: dev
+      resources:
+        requests: {cpu: 200m, memory: 300Mi}
+        limits: {cpu: "1", memory: 1Gi}
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "umami")].resources
+          value:
+            requests: {cpu: 200m, memory: 300Mi}
+            limits: {cpu: "1", memory: 1Gi}
+
+  - it: an explicit null leaf removes it
+    set:
+      resources:
+        limits: {cpu: null}
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "umami")].resources
+          value:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+
+  - it: an explicit null block removes it
+    set:
+      global.resourceProfile: dev
+      resources:
+        limits: null
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "umami")].resources
+          value:
+            requests: {cpu: 50m, memory: 320Mi}
+
+  - it: a profile this chart does not define fails the render
+    set:
+      global.resourceProfile: staging
+    asserts:
+      - failedTemplate:
+          errorMessage: 'global.resourceProfile "staging" is not a profile of this chart; use "" or one of dev'
+
+  - it: a non-string profile fails the render
+    set:
+      global.resourceProfile: true
+    asserts:
+      - failedTemplate:
+          errorMessage: 'global.resourceProfile must be a string ("" or one of dev), got true'
+
+  - it: the bridge keeps its own resources under the dev profile
+    set:
+      global.resourceProfile: dev
+      bridge.enabled: true
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[?(@.name == "bridge")].resources
+          value:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {cpu: "1", memory: 256Mi}
