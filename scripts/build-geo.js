@@ -2,9 +2,9 @@
 import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import https from 'https';
-import { list } from 'tar';
-import zlib from 'zlib';
+import { entries } from 'tar';
 
 if (process.env.SKIP_BUILD_GEO) {
   console.log('SKIP_BUILD_GEO is set. Skipping geo setup.');
@@ -42,12 +42,33 @@ if (!fs.existsSync(dest)) {
 const isDirectMmdb = url.endsWith('.mmdb');
 
 // Download handler for compressed tar.gz files
-const downloadCompressed = url =>
-  new Promise(resolve => {
-    https.get(url, res => {
-      resolve(res.pipe(zlib.createGunzip({})).pipe(list()));
-    });
+const downloadCompressed = async url => {
+  const res = await new Promise((resolve, reject) => {
+    https.get(url, resolve).on('error', reject);
   });
+
+  if (res.statusCode !== 200) {
+    res.resume();
+    throw new Error(`HTTP ${res.statusCode}`);
+  }
+
+  let saved = false;
+
+  for await (const entry of entries(res)) {
+    if (entry.path.endsWith('.mmdb')) {
+      const filename = path.join(dest, path.basename(entry.path));
+
+      await pipeline(entry.body, fs.createWriteStream(filename));
+      saved = true;
+
+      console.log('Saved geo database:', filename);
+    }
+  }
+
+  if (!saved) {
+    throw new Error('No .mmdb file in the archive');
+  }
+};
 
 // Download handler for direct .mmdb files
 const downloadDirect = (url, originalUrl) =>
@@ -85,29 +106,8 @@ if (isDirectMmdb) {
     process.exit(1);
   });
 } else {
-  downloadCompressed(url)
-    .then(
-      res =>
-        new Promise((resolve, reject) => {
-          res.on('entry', entry => {
-            if (entry.path.endsWith('.mmdb')) {
-              const filename = path.join(dest, path.basename(entry.path));
-              entry.pipe(fs.createWriteStream(filename));
-
-              console.log('Saved geo database:', filename);
-            }
-          });
-
-          res.on('error', e => {
-            reject(e);
-          });
-          res.on('finish', () => {
-            resolve();
-          });
-        }),
-    )
-    .catch(e => {
-      console.error('Failed to download geo database:', e);
-      process.exit(1);
-    });
+  downloadCompressed(url).catch(e => {
+    console.error('Failed to download geo database:', e);
+    process.exit(1);
+  });
 }

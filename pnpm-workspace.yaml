@@ -53,28 +53,34 @@ packages:
 # takes the interactive path. The Dockerfile runner stage repeats this override.
 overrides:
   '@azure/msal-node': '>=7.1.0 <8'
+  '@formatjs/intl-localematcher': '>=0.10.4 <0.11'
   deepmerge-ts: '^8.0.2'
   effect: '>=3.22.1 <4'
-  mysql2: '^3.23.1'
+  mysql2: '^3.26.5'
   sharp: '^0.35.5'
   caniuse-lite: '1.0.30001806'
   electron-to-chromium: '1.5.397'
   brace-expansion@1: '>=1.1.20 <2'
   brace-expansion@2: '>=2.1.6 <3'
   browserslist: '>=4.28.7 <5'
+  cross-spawn@6: '>=6.0.8 <7'
+  cross-spawn@7: '>=7.1.1 <8'
   d3-color@2: '3.1.0'
+  # No 3.x release has the fix. Only svgo (icon build, via @svgr/cli) uses it.
+  domutils@3: '^4.1.0'
   fast-uri: '>=3.1.7 <4'
-  js-yaml: '>=4.3.2 <5'
+  js-yaml: '>=4.3.3 <5'
   minimatch@3: '>=3.1.4 <4'
   minimatch@5: '>=5.1.8 <6'
   minimatch@9: '>=9.0.7 <10'
   nanoid@3: '>=3.3.18 <4'
+  parse5@8: '>=8.1.1 <9'
   picomatch@4: '>=4.0.4 <5'
   shell-quote: '>=1.9.0 <2'
   source-map-js: '>=1.2.2 <2'
   svgo@3: '>=3.3.5 <4'
-  undici@8: '>=8.12.2 <9'
-  vite: '~8.1.6'
+  undici@8: '>=8.14.1 <9'
+  vite: '~8.1.7'
 allowBuilds:
   '@parcel/watcher': false
   '@prisma/engines': true
