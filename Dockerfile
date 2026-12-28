@@ -27,7 +27,7 @@ ARG DEEPMERGE_TS_VERSION="^8.0.2"
 # Keep in sync with the effect override in pnpm-workspace.yaml
 ARG EFFECT_VERSION=">=3.22.1 <4"
 # Keep in sync with the mysql2 override in pnpm-workspace.yaml
-ARG MYSQL2_VERSION="^3.23.1"
+ARG MYSQL2_VERSION="^3.26.5"
 # Keep in sync with the @azure/msal-node override in pnpm-workspace.yaml
 ARG MSAL_NODE_VERSION=">=7.1.0 <8"
 
